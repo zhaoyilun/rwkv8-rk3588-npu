@@ -55,17 +55,27 @@
 
 ## 快速开始
 
-### 1. 下载权重并导出 `.r8rk`
-```bash
-pip install torch numpy tokenizers huggingface_hub
-mkdir -p ~/.cache/rwkv8
-huggingface-cli download BlinkDL/rwkv-8-pile rwkv-8-pile-rc00-20250508.pth --local-dir ~/.cache/rwkv8
-# 将 20B_tokenizer.json 放到 ~/.cache/rwkv8/（来自 BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json）
+### 1. 获取模型权重（直接下载或自行导出）
 
-python3 export/export_rwkv8.py \
-  --pth ~/.cache/rwkv8/rwkv-8-pile-rc00-20250508.pth \
-  --out rwkv8_rk3588.r8rk
-```
+- **方式 A（最快）：直接下载预打包的 `rwkv8_rk3588.r8rk`（约 1.15 GB）**，见 [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0)：
+  ```bash
+  mkdir -p ~/.cache/rwkv8
+  # 从 Releases v0.1.0 下载 rwkv8_rk3588.r8rk 与 SHA256SUMS 后校验：
+  sha256sum -c SHA256SUMS
+  # 将 20B_tokenizer.json 放到 ~/.cache/rwkv8/（来自 BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json）
+  ```
+
+- **方式 B：从 PyTorch `.pth` 自行导出 `.r8rk`**：
+  ```bash
+  pip install torch numpy tokenizers huggingface_hub
+  mkdir -p ~/.cache/rwkv8
+  huggingface-cli download BlinkDL/rwkv-8-pile rwkv-8-pile-rc00-20250508.pth --local-dir ~/.cache/rwkv8
+  # 将 20B_tokenizer.json 放到 ~/.cache/rwkv8/（来自 BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json）
+
+  python3 export/export_rwkv8.py \
+    --pth ~/.cache/rwkv8/rwkv-8-pile-rc00-20250508.pth \
+    --out rwkv8_rk3588.r8rk
+  ```
 
 ### 2. 编译
 - **标准 Linux RK3588（Ubuntu / Debian / Armbian）**：

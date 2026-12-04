@@ -56,17 +56,27 @@ The model is quantized for RK3588's NPU hardware:
 
 ## Quickstart
 
-### 1. Download Weights & Export `.r8rk`
-```bash
-pip install torch numpy tokenizers huggingface_hub
-mkdir -p ~/.cache/rwkv8
-huggingface-cli download BlinkDL/rwkv-8-pile rwkv-8-pile-rc00-20250508.pth --local-dir ~/.cache/rwkv8
-# Also place 20B_tokenizer.json in ~/.cache/rwkv8/ (from BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json)
+### 1. Download Weights (Pre-packed or Export Yourself)
 
-python3 export/export_rwkv8.py \
-  --pth ~/.cache/rwkv8/rwkv-8-pile-rc00-20250508.pth \
-  --out rwkv8_rk3588.r8rk
-```
+- **Option A (Fastest): Download pre-packed `rwkv8_rk3588.r8rk` (~1.15 GB)** from [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0):
+  ```bash
+  mkdir -p ~/.cache/rwkv8
+  # Download rwkv8_rk3588.r8rk and SHA256SUMS from Releases v0.1.0, then verify:
+  sha256sum -c SHA256SUMS
+  # Also place 20B_tokenizer.json in ~/.cache/rwkv8/ (from BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json)
+  ```
+
+- **Option B: Export `.r8rk` yourself from PyTorch `.pth`**:
+  ```bash
+  pip install torch numpy tokenizers huggingface_hub
+  mkdir -p ~/.cache/rwkv8
+  huggingface-cli download BlinkDL/rwkv-8-pile rwkv-8-pile-rc00-20250508.pth --local-dir ~/.cache/rwkv8
+  # Also place 20B_tokenizer.json in ~/.cache/rwkv8/ (from BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json)
+
+  python3 export/export_rwkv8.py \
+    --pth ~/.cache/rwkv8/rwkv-8-pile-rc00-20250508.pth \
+    --out rwkv8_rk3588.r8rk
+  ```
 
 ### 2. Build
 
