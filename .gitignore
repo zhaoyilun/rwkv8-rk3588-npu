@@ -1,0 +1,14 @@
+build/
+*.o
+*.pth
+*.r8rk
+*.so
+*.so.*
+*.i32
+*.f32
+*.npz
+*.trace
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
