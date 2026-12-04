@@ -22,6 +22,8 @@
 
 **总提速 9.1 倍**（`5.71 → 51.8 tok/s`，峰值 `53.68 tok/s`）。
 
+> 🎥 **演示** —— 板端实跑 300 token，直接在板子自己的 1200×1920 OpenHarmony 屏幕上录制：[`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4)（22 秒）。画面里的 `tok/s`（约 50.8）低于干净基准（53.2），因为录屏本身也在占用同样的核心。
+
 ### 混合精度量化拆解（`.r8rk` 打包文件约 `1.15 GB`）
 模型**已针对 RK3588 NPU 做过混合精度量化**：
 - **稠密线性层（`123.6 MB`，W8A8）**：`R, K, V, O, FFN_K, FFN_V, Head` 采用 **per-channel 对称 INT8 权重 + per-tensor 对称 INT8 激活**，走 3 核 NPU `RKNN_INT8_MM_INT8_TO_INT32`。

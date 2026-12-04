@@ -22,8 +22,10 @@ Measured on an RK3588 OpenHarmony board (Linux 6.6.86, `librknnrt.so.2.4.1b0`, N
 
 **Total speedup: 9.1×** (`5.71 → 51.8 tok/s`, peak `53.68 tok/s`).
 
+> 🎥 **Demo** — a real 300-token run, screen-captured on the board's own 1200×1920 OpenHarmony display: [`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4) (22 s). The `tok/s` shown on screen (~50.8) is below the clean benchmark (53.2) because the capture runs on the same cores.
+
 ### Mixed-Precision Quantization Breakdown (`.r8rk` Pack: ~1.15 GB)
-Yes — the model is quantized for RK3588's NPU hardware:
+The model is quantized for RK3588's NPU hardware:
 - **Dense Linear Layers (`123.6 MB`, W8A8)**: `R, K, V, O, FFN_K, FFN_V, Head` are quantized to **per-channel symmetric INT8** weights with **per-tensor symmetric INT8** activations, running `RKNN_INT8_MM_INT8_TO_INT32` on the 3-core NPU.
 - **DeepEmbed Table (`927 MB`, FP16 `mmap`)**: `ffn.enn.weight` (`463.6M` params) is kept in **FP16** and transposed to `[vocab_size, n_layer, n_embd]` so each token reads one contiguous **18 KB** slice per step (`0.10 ms/token`, `376 MB` RSS).
 - **Small Weights & State (`21.2 MB`, FP32)**: LayerNorm, GroupNorm, LoRA (`w1/w2, a1/a2, v1/v2, g1/g2`), and WKV7 `[12, 64, 64]` recurrence state remain **FP32**.
