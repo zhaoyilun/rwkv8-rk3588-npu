@@ -2,7 +2,7 @@
 
 [中文文档](README_CN.md)
 
-The first standalone **RWKV-8 ("Heron" DeepEmbed)** CPU + 3-Core NPU heterogeneous inference engine for **RK3588**, achieving **51.8–53.7 tokens/s** (`17.2–18.4 ms/token`) with **376 MB RSS** and **0.10 ms/token** DeepEmbed lookup.
+A standalone **RWKV-8 ("Heron" DeepEmbed)** CPU + 3-Core NPU heterogeneous inference engine for **RK3588**, achieving **51.8–53.7 tokens/s** (`17.2–18.4 ms/token`) with **376 MB RSS** and **0.10 ms/token** DeepEmbed lookup.
 
 > Targets [`BlinkDL/rwkv-8-pile`](https://huggingface.co/BlinkDL/rwkv-8-pile) (`rwkv-8-pile-rc00-20250508.pth`, 12 layers, `d_model=768`, `head_size=64`, `vocab=50,304`).
 

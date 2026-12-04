@@ -1,6 +1,10 @@
 # Community Submission Drafts (RWKV Community)
 
-> **Status: 待用户单独点头后才发送 / 提 PR。** 三份稿子都在下面，复制即可发。
+> **Status（2026-12-04）：**
+> - **Discord `#showcase` — 待凭据（未发）。** 手上没有 Discord bot token / webhook，通道确定后再发。
+> - **`RWKV-Vibe/Awesome-RWKV` PR — 已提交**（仓库名已核实存在，列表是表格格式，不是 bullet list）。
+> - **`BlinkDL/RWKV-LM` — 走 Discussion，暂不动。**
+> - **中文技术投稿 — 待发（用户自投）。**
 
 - **Repo:** https://github.com/zhaoyilun/rwkv8-rk3588-npu
 - **Demo recording** (on-device, RK3588 OpenHarmony screen capture, 22 s, 368 KB):
@@ -15,7 +19,7 @@
 **First message (headline + body):**
 
 ```
-First RWKV-8 ("Heron" DeepEmbed) 3-core NPU engine on RK3588: 51.8-53.7 tok/s, 376 MB RSS, 0.10 ms/token DeepEmbed lookup
+RWKV-8 ("Heron" DeepEmbed) on RK3588, on the 3-core NPU: 51.8-53.7 tok/s, 376 MB RSS, 0.10 ms/token DeepEmbed lookup
 
 Hi everyone! I built a standalone C++17 + RKNPU2 inference engine for RWKV-8 ("Heron")
 on an RK3588 board (rwkv-8-pile-rc00-20250508.pth, 12L / 768d / 50K vocab), because

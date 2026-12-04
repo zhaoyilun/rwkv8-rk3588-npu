@@ -2,7 +2,7 @@
 
 [English README](README.md)
 
-面向 **RK3588** 的首个独立 **RWKV-8 ("Heron" DeepEmbed)** CPU + 三核 NPU 异构推理引擎：板端实测 **51.8–53.7 tokens/s**（`17.2–18.4 ms/token`），常驻内存仅 **376 MB**，DeepEmbed 查表仅 **0.10 ms/token**。
+面向 **RK3588** 的独立 **RWKV-8 ("Heron" DeepEmbed)** CPU + 三核 NPU 异构推理引擎：板端实测 **51.8–53.7 tokens/s**（`17.2–18.4 ms/token`），常驻内存仅 **376 MB**，DeepEmbed 查表仅 **0.10 ms/token**。
 
 > 当前适配 [`BlinkDL/rwkv-8-pile`](https://huggingface.co/BlinkDL/rwkv-8-pile) 中的 `rwkv-8-pile-rc00-20250508.pth`（12 层，`d_model=768`，`head_size=64`，`vocab=50,304`）。
 
