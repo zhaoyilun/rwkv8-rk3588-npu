@@ -19,10 +19,11 @@
 > - **中文技术投稿 — 待发（用户自投）。**
 
 - **Repo:** https://github.com/zhaoyilun/rwkv8-rk3588-npu
-- **Demo recording** (on-device, RK3588 OpenHarmony screen capture, 22 s, 368 KB):
-  - repo file: [`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4)
-  - direct download: https://raw.githubusercontent.com/zhaoyilun/rwkv8-rk3588-npu/main/docs/media/rwkv8_rk3588_demo.mp4
-- **Numbers source:** `experiments/rwkv8_rk3588/m3_npu/results/final_step4_acceptance.md` — three consecutive 100-token board runs: `51.76 / 50.28 / 53.68 tok/s` (`17.87 / 18.41 / 17.18 ms`), `VmRSS 375.6–376.1 MB`.
+- **Demo recordings** (on-device, RK3588 OpenHarmony screen capture):
+  - Sampled 320-token chat demo (~47.7 tok/s live, non-repeating): [`docs/media/rwkv8_chat320_sampled_demo.mp4`](docs/media/rwkv8_chat320_sampled_demo.mp4)
+  - 300-token benchmark capture (22 s, 368 KB): [`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4)
+  - direct download (300-tok): https://raw.githubusercontent.com/zhaoyilun/rwkv8-rk3588-npu/main/docs/media/rwkv8_rk3588_demo.mp4
+- **Numbers source:** `experiments/rwkv8_rk3588/m3_npu/results/final_step4_acceptance.md` — three consecutive 100-token board runs: `51.76 / 50.28 / 53.68 tok/s` (`17.87 / 18.41 / 17.18 ms`), `VmRSS 375.6–376.1 MB`; `320/320` exact greedy match between board NPU and host exact-int32 simulation under the same W8A8 pack.
 
 ---
 

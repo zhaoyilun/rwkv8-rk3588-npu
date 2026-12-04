@@ -22,7 +22,9 @@ Measured on an RK3588 OpenHarmony board (Linux 6.6.86, `librknnrt.so.2.4.1b0`, N
 
 **Total speedup: 9.1×** (`5.71 → 51.8 tok/s`, peak `53.68 tok/s`).
 
-> 🎥 **Demo** — a real 300-token run, screen-captured on the board's own 1200×1920 OpenHarmony display: [`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4) (22 s). The `tok/s` shown on screen (~50.8) is below the clean benchmark (53.2) because the capture runs on the same cores.
+> 🎥 **Demos** — real runs screen-captured on the board's own 1200×1920 OpenHarmony display:
+> - **Sampled 320-token chat demo** (~47.7 tok/s live on screen, non-repeating): [`docs/media/rwkv8_chat320_sampled_demo.mp4`](docs/media/rwkv8_chat320_sampled_demo.mp4)
+> - **300-token benchmark capture** (~50.8 tok/s live on screen): [`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4) (22 s; below the clean 53.2 tok/s benchmark because screen capture runs on the same cores)
 
 ### Mixed-Precision Quantization Breakdown (`.r8rk` Pack: ~1.15 GB)
 The model is quantized for RK3588's NPU hardware:
@@ -34,6 +36,7 @@ The model is quantized for RK3588's NPU hardware:
 - 10-step prefill logits vs PyTorch FP32/Fake-W8A8 golden: **`cosine = 1.0`** (`max_abs = 1.14e-05`)
 - 41-step autoregressive logits: **`cosine = 0.9999676`** (`0` Top-1 mismatches)
 - 32-token greedy continuation: **`32/32` exact match** with M0/M2 reference (`0` NaN/Inf)
+- 320-token greedy continuation on the same W8A8 pack: **`320/320` bit-identical** between RK3588 NPU and host exact-int32 CPU simulation
 - 730/730 per-call integer & float crosschecks: **`0` mismatches**
 
 ---
@@ -84,6 +87,8 @@ python3 export/export_rwkv8.py \
   ```
 
 ### 3. Run Inference
+> The Python wrappers (`scripts/run_local.py` and `scripts/run_ohos_hdc.py`) default to natural sampling (`--temperature 0.8 --top-p 0.9 --rep-penalty 1.15`; pass `--greedy` for deterministic greedy decoding). The underlying C++ binary defaults to `--temperature 0` (greedy) for deterministic verification and supports `--temperature`, `--top-p`, `--top-k`, `--rep-penalty`, and `--seed`.
+
 - **On Linux RK3588**:
   ```bash
   python3 scripts/run_local.py "The Eiffel tower is in the city of" \
@@ -109,7 +114,7 @@ python3 export/export_rwkv8.py \
 
 ## Scope & Limitations
 - Currently targets the early preview English Pile checkpoint `rwkv-8-pile-rc00-20250508.pth` (`vocab=50,304`).
-- CLI currently uses greedy decoding (which naturally repeats on short prompts without repetition penalty); adding `top_p` / `temperature` / `repetition_penalty` is straightforward.
+- The C++ binary defaults to deterministic greedy decoding (`--temperature 0`) for regression checks and exposes `--temperature`, `--top-p`, `--top-k`, `--rep-penalty`, and `--seed` (enabled by default in the Python runner scripts to avoid greedy repetition on base models).
 - Ready to adapt to official RWKV-8 World checkpoints once released.
 
 ## License

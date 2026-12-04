@@ -10,6 +10,8 @@
 #include <cstring>
 #include <glob.h>
 #include <memory>
+#include <numeric>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -259,6 +261,14 @@ struct Options {
   int npu_overlap = 1;
   // Optional live progress log (used by the on-device demo view).
   std::string stream_log;
+  // Per-token stream for the on-device chat view: "id elapsed_ms" per line.
+  std::string tokens_stream;
+  // Decode-time sampling.  Defaults are the previous deterministic greedy path.
+  double temperature = 0.0;   // <= 0 -> argmax
+  double top_p = 1.0;         // 1.0 -> no nucleus filter
+  int top_k = 0;              // 0 -> off
+  double rep_penalty = 1.0;   // 1.0 -> off
+  uint64_t seed = 0;          // 0 -> random, otherwise reproducible
   std::string trace;
   std::string log;
   std::string json;
@@ -315,6 +325,12 @@ void usage(const char* argv0) {
       "  --qkv-route merged|split  R/K/V routing (default merged: one 3-core dispatch)\n"
       "  --npu-overlap on|off   run the w/a/g LoRA branches while R/K/V is on the NPU\n"
       "  --stream-log FILE      append live decode progress lines (demo monitor)\n"
+      "  --tokens-stream FILE   append \"token_id elapsed_ms\" per generated token\n"
+      "  --temperature F        decode temperature (default 0 = deterministic greedy)\n"
+      "  --top-p F              nucleus sampling threshold (default 1.0 = off)\n"
+      "  --top-k N              keep only the N best tokens (default 0 = off)\n"
+      "  --rep-penalty F        repetition penalty over seen tokens (default 1.0 = off)\n"
+      "  --seed N               sampler seed, 0 = random (default 0)\n"
       "  --quiet\n",
       argv0);
 }
@@ -366,6 +382,137 @@ int argmax(const std::vector<float>& values) {
   }
   return best;
 }
+
+// --- optional decode-time sampling: logits -> token, nothing else -----------
+// The default (temperature <= 0, repetition penalty 1.0) calls argmax directly,
+// so the deterministic path keeps its exact results and its timing.
+struct DecodeSettings {
+  double temperature = 0.0;
+  double top_p = 1.0;
+  int top_k = 0;
+  double rep_penalty = 1.0;
+};
+
+class Sampler {
+ public:
+  Sampler(const Options& options, size_t vocab, const std::vector<int>& prompt) {
+    settings_.temperature = options.temperature;
+    settings_.top_p = options.top_p;
+    settings_.top_k = options.top_k;
+    settings_.rep_penalty = options.rep_penalty;
+    greedy_ = settings_.temperature <= 0.0 && settings_.rep_penalty == 1.0;
+    if (options.seed != 0) {
+      rng_.seed(options.seed);
+    } else {
+      std::random_device rd;
+      rng_.seed((uint64_t(rd()) << 32) ^ uint64_t(rd()));
+    }
+    if (!greedy_) {
+      seen_.assign(vocab, 0);
+      for (int token : prompt) mark(token);
+    }
+  }
+
+  int next(const std::vector<float>& logits) {
+    if (greedy_) return argmax(logits);
+    // Penalised logits (float is plenty for sampling; the default greedy path
+    // above never reaches here).
+    p_.resize(logits.size());
+    const double penalty = settings_.rep_penalty;
+    for (size_t i = 0; i < logits.size(); ++i) {
+      double v = double(logits[i]);
+      if (penalty != 1.0 && i < seen_.size() && seen_[i] != 0) {
+        v = v > 0.0 ? v / penalty : v * penalty;
+      }
+      p_[i] = float(v);
+    }
+    if (settings_.temperature <= 0.0) {  // penalised greedy
+      size_t best = 0;
+      for (size_t i = 1; i < p_.size(); ++i) {
+        if (p_[i] > p_[best]) best = i;
+      }
+      return int(best);
+    }
+    const float inv_t = float(1.0 / settings_.temperature);
+    const float mx = *std::max_element(p_.begin(), p_.end());
+    double sum = 0.0;
+    for (float& v : p_) {
+      v = std::exp((v - mx) * inv_t);
+      sum += double(v);
+    }
+    if (!(sum > 0.0)) return argmax(logits);
+    for (float& v : p_) v = float(double(v) / sum);
+
+    // Candidates that survive the filters, in descending order.
+    const size_t kProbe = std::min<size_t>(p_.size(), 2048);
+    order_.resize(p_.size());
+    std::iota(order_.begin(), order_.end(), 0);
+    std::partial_sort(order_.begin(), order_.begin() + kProbe, order_.end(),
+                      [&](int a, int b) { return p_[size_t(a)] > p_[size_t(b)]; });
+    size_t keep = kProbe;
+    bool need_full = false;
+    if (settings_.top_k > 0 && size_t(settings_.top_k) < keep) keep = size_t(settings_.top_k);
+    if (settings_.top_p < 1.0) {
+      double cumulative = 0.0;
+      size_t nucleus = 0;
+      for (; nucleus < keep; ++nucleus) {
+        cumulative += double(p_[size_t(order_[nucleus])]);
+        if (cumulative >= settings_.top_p) {
+          ++nucleus;
+          break;
+        }
+      }
+      if (nucleus == 0) nucleus = 1;
+      if (nucleus == keep && cumulative < settings_.top_p) need_full = true;
+      keep = nucleus;
+    }
+    if (need_full) {  // flat distribution: only then pay for a full sort
+      std::sort(order_.begin(), order_.end(),
+                [&](int a, int b) { return p_[size_t(a)] > p_[size_t(b)]; });
+      double cumulative = 0.0;
+      keep = 0;
+      for (; keep < order_.size(); ++keep) {
+        cumulative += double(p_[size_t(order_[keep])]);
+        if (cumulative >= settings_.top_p) {
+          ++keep;
+          break;
+        }
+      }
+      if (keep == 0) keep = 1;
+    }
+    if (keep == 0) keep = 1;
+    double total = 0.0;
+    for (size_t i = 0; i < keep; ++i) total += double(p_[size_t(order_[i])]);
+    if (!(total > 0.0)) return argmax(logits);
+    const double u = std::uniform_real_distribution<double>(0.0, total)(rng_);
+    double walk = 0.0;
+    for (size_t i = 0; i < keep; ++i) {
+      walk += double(p_[size_t(order_[i])]);
+      if (walk >= u) return order_[i];
+    }
+    return order_[keep - 1];
+  }
+
+  void commit(int token) { mark(token); }
+
+ private:
+  void mark(int token) {
+    if (token >= 0 && size_t(token) < seen_.size()) seen_[size_t(token)] = 1;
+  }
+  static void renormalise(std::vector<double>* p) {
+    double total = 0.0;
+    for (double v : *p) total += v;
+    if (total > 0.0) {
+      for (double& v : *p) v /= total;
+    }
+  }
+  DecodeSettings settings_;
+  bool greedy_ = true;
+  std::mt19937_64 rng_;
+  std::vector<uint8_t> seen_;
+  std::vector<float> p_;
+  std::vector<int> order_;
+};
 
 bool all_finite(const std::vector<float>& values) {
   for (float value : values) {
@@ -723,8 +870,24 @@ int run_e2e(const r8rk::PackedFile& pack, const m3::WeightTable& weights,
   if (!options.logits.empty()) write_raw_f32(options.logits, logits);
 
   if (options.greedy > 0) {
+    std::FILE* tokens_stream = nullptr;
+    if (!options.tokens_stream.empty()) {
+      tokens_stream = std::fopen(options.tokens_stream.c_str(), "w");
+      if (tokens_stream == nullptr)
+        m3::fail("cannot open --tokens-stream file: " + options.tokens_stream);
+    }
+    const auto tok_start = std::chrono::steady_clock::now();
+    Sampler sampler(options, logits.size(), prompt);
     for (int i = 0; i < options.greedy; ++i) {
-      const int next = argmax(logits);
+      const int next = sampler.next(logits);
+      sampler.commit(next);
+      if (tokens_stream != nullptr) {
+        const long long elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                                         std::chrono::steady_clock::now() - tok_start)
+                                         .count();
+        std::fprintf(tokens_stream, "%d %lld\n", next, elapsed_us);
+        std::fflush(tokens_stream);
+      }
       report->greedy.push_back(next);
       if (reference) {
         const int ref_next = argmax(ref_logits);
@@ -740,6 +903,7 @@ int run_e2e(const r8rk::PackedFile& pack, const m3::WeightTable& weights,
       ++step;
       if (!all_finite(logits)) report->finite = false;
     }
+    if (tokens_stream != nullptr) std::fclose(tokens_stream);
     if (!options.tokens_out.empty()) write_raw_i32(options.tokens_out, report->greedy);
     if (!options.quiet) {
       std::printf("[e2e] greedy tokens:");
@@ -878,8 +1042,10 @@ int run_bench(const r8rk::PackedFile& pack, const m3::WeightTable& weights,
   long long dmc_clk_max = 0;
   long long npu_clk_min = 0;
   long long npu_clk_max = 0;
+  Sampler bench_sampler(options, logits.size(), prompt);
   for (int i = 0; i < tokens; ++i) {
-    const int next = argmax(logits);
+    const int next = bench_sampler.next(logits);
+    bench_sampler.commit(next);
     report->greedy.push_back(next);
     const auto step_start = std::chrono::steady_clock::now();
     model.step(next, &state, &logits, step);
@@ -1156,8 +1322,10 @@ int run_batch_prefill(const r8rk::PackedFile& pack, const m3::WeightTable& weigh
 
   const auto decode_start = std::chrono::steady_clock::now();
   if (options.greedy > 0) {
+    Sampler sampler(options, logits.size(), prompt);
     for (int i = 0; i < options.greedy; ++i) {
-      const int next = argmax(logits);
+      const int next = sampler.next(logits);
+      sampler.commit(next);
       report->greedy.push_back(next);
       if (i + 1 == options.greedy) break;
       model.step(next, &state, &logits, step);
@@ -1488,6 +1656,23 @@ int main(int argc, char** argv) {
       options.backend = take("--backend");
     } else if (arg == "--stream-log") {
       options.stream_log = take("--stream-log");
+    } else if (arg == "--tokens-stream") {
+      options.tokens_stream = take("--tokens-stream");
+    } else if (arg == "--temperature") {
+      options.temperature = std::atof(take("--temperature").c_str());
+      if (options.temperature < 0.0) m3::fail("--temperature must be >= 0");
+    } else if (arg == "--top-p") {
+      options.top_p = std::atof(take("--top-p").c_str());
+      if (!(options.top_p > 0.0 && options.top_p <= 1.0))
+        m3::fail("--top-p must be in (0, 1]");
+    } else if (arg == "--top-k") {
+      options.top_k = std::atoi(take("--top-k").c_str());
+      if (options.top_k < 0) m3::fail("--top-k must be >= 0");
+    } else if (arg == "--rep-penalty") {
+      options.rep_penalty = std::atof(take("--rep-penalty").c_str());
+      if (!(options.rep_penalty >= 1.0)) m3::fail("--rep-penalty must be >= 1.0");
+    } else if (arg == "--seed") {
+      options.seed = std::strtoull(take("--seed").c_str(), nullptr, 10);
     } else if (arg == "--npu-overlap") {
       const std::string mode = take("--npu-overlap");
       if (mode == "on") {

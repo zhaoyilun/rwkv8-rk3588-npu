@@ -22,7 +22,9 @@
 
 **总提速 9.1 倍**（`5.71 → 51.8 tok/s`，峰值 `53.68 tok/s`）。
 
-> 🎥 **演示** —— 板端实跑 300 token，直接在板子自己的 1200×1920 OpenHarmony 屏幕上录制：[`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4)（22 秒）。画面里的 `tok/s`（约 50.8）低于干净基准（53.2），因为录屏本身也在占用同样的核心。
+> 🎥 **演示** —— 直接在板子自己的 1200×1920 OpenHarmony 屏幕上录制的真实运行视频：
+> - **320-token 采样对话演示**（屏幕实测约 47.7 tok/s，自然流畅不复读）：[`docs/media/rwkv8_chat320_sampled_demo.mp4`](docs/media/rwkv8_chat320_sampled_demo.mp4)
+> - **300-token 测速录屏**（屏幕实测约 50.8 tok/s）：[`docs/media/rwkv8_rk3588_demo.mp4`](docs/media/rwkv8_rk3588_demo.mp4)（22 秒；录屏本身占用同批核心，因此低于干净基准的 53.2 tok/s）
 
 ### 混合精度量化拆解（`.r8rk` 打包文件约 `1.15 GB`）
 模型**已针对 RK3588 NPU 做过混合精度量化**：
@@ -34,6 +36,7 @@
 - 10 步 prefill logits 对比 PyTorch 黄金基准：**`cosine = 1.0`**（`max_abs = 1.14e-05`）
 - 41 步自回归 logits：**`cosine = 0.9999676`**（`0` Top-1 失配）
 - 32-token 贪婪生成：**`32/32` 完全一致**（`0` NaN/Inf）
+- 同 W8A8 打包文件 320-token 贪婪长序列：板端 NPU 与宿主机精确 `int32` CPU 模拟 **`320/320` 逐字完全一致**
 - 730 次逐调用整数/浮点交叉校验：**`0` 失配**
 
 ---
@@ -81,6 +84,8 @@ python3 export/export_rwkv8.py \
   ```
 
 ### 3. 运行推理
+> 文本封装脚本（`scripts/run_local.py` 与 `scripts/run_ohos_hdc.py`）默认开启自然采样（`--temperature 0.8 --top-p 0.9 --rep-penalty 1.15`；加 `--greedy` 可切回确定性贪心）。底层 C++ 二进制默认 `--temperature 0`（贪心，用于数值回归测试），并支持 `--temperature`、`--top-p`、`--top-k`、`--rep-penalty` 与 `--seed`。
+
 ```bash
 # Linux RK3588
 python3 scripts/run_local.py "The Eiffel tower is in the city of" \

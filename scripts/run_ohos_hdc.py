@@ -95,6 +95,12 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("RWKV8_TOKENIZER", "20B_tokenizer.json"),
         help="Local 20B_tokenizer.json path (env: RWKV8_TOKENIZER)",
     )
+    p.add_argument("--temperature", type=float, default=0.8, help="Sampling temperature (default: 0.8; <=0 for greedy)")
+    p.add_argument("--top-p", type=float, default=0.9, help="Nucleus sampling top-p (default: 0.9)")
+    p.add_argument("--top-k", type=int, default=0, help="Top-k filter (default: 0 = off)")
+    p.add_argument("--rep-penalty", type=float, default=1.15, help="Repetition penalty (default: 1.15)")
+    p.add_argument("--seed", type=int, default=0, help="Sampler RNG seed, 0 = random (default: 0)")
+    p.add_argument("--greedy", action="store_true", help="Force deterministic greedy decoding (overrides sampling args)")
     return p.parse_args()
 
 
@@ -120,6 +126,17 @@ def main() -> int:
         fail("tokenizer produced empty prompt ids")
     ids_arg = ",".join(str(x) for x in prompt_ids)
 
+    if args.greedy or (args.temperature <= 0.0 and args.rep_penalty == 1.0):
+        sampling_args = ("--temperature", "0", "--top-p", "1.0", "--top-k", "0", "--rep-penalty", "1.0")
+    else:
+        sampling_args = (
+            "--temperature", str(args.temperature),
+            "--top-p", str(args.top_p),
+            "--top-k", str(args.top_k),
+            "--rep-penalty", str(args.rep_penalty),
+            "--seed", str(args.seed),
+        )
+
     remote_tokens = f"{args.board_tmp.rstrip('/')}/tokens_{uuid.uuid4().hex}.i32"
     remote_cmd = " ".join(
         shlex.quote(x)
@@ -128,6 +145,7 @@ def main() -> int:
             args.binary, "--pack", args.pack, "--backend", "rknn",
             "--e2e", "--prompt-ids", ids_arg,
             "--greedy", str(args.tokens),
+            *sampling_args,
             "--tokens-out", remote_tokens, "--quiet",
         )
     )
