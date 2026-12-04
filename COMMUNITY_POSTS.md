@@ -1,8 +1,20 @@
 # Community Submission Drafts (RWKV Community)
 
+## 0. 发布纪律（硬约束，任何渠道都不许破）
+
+**我们的 51.8–53.7 tok/s 不能与官方端侧性能表横向比较，任何渠道都不许做倍数对比。**
+
+- 我们跑的是 **RWKV-8（"Heron" DeepEmbed）预览权重** `rwkv-8-pile-rc00-20250508.pth`：**12 层 / `d_model=768` / `head_size=64` / vocab 50,304**。
+- 官方中文文档「移动端和边缘设备」页的 Rockchip RK3588 表跑的是 **RWKV7-G1 2.9B**（llama.cpp F16 `3.62` / Q8_0 `5.67`、RKNN-LLM FP16 `4.04` / W8A8 `6.58` tok/s）。参数量差一个量级还多，权重与架构都不同，**两组数字不可比**。
+- 所以稿件、issue、PR、聊天里一律**禁止**：「比 RKNN-LLM 快 N 倍」「比 llama.cpp 快 N 倍」这类跨模型倍数；**禁止**用「最快」「首个」「first」形容本项目。
+- 可以写的只有：模型与权重全名、板卡、后端与版本、量化方案、完整测试条件（prompt/decode 长度、NPU 频率、DMC），以及我们**自己实现内部**的演进——`5.71 → 51.8 tok/s` 是我们自己第一次 port 到最终版的对比，不是跨项目对比，引用时必须写明这一点。
+- `RWKV-Vibe/RWKV-Inference-Performance-Test` 明文只接受 **RWKV7-G1 2.9B** 数据 → **不投**。
+- 官方文档写明 RWKV-8 架构**仍处于实验阶段**；对外表述统一用「实验架构上的可行性验证」，不吹「首个」。
+
 > **Status（2026-12-04）：**
-> - **Discord `#showcase` — 待凭据（未发）。** 手上没有 Discord bot token / webhook，通道确定后再发。
+> - **Discord — 待凭据（未发），且频道名未确认。** 能确认的只有 `#general`（邀请落地频道）和 `#dataset`（官方贡献页点名）；另有一个被公开博客引用的「社区项目清单」频道（id `1068563033510653992`，**名字未确认**）。**原稿里的 `#showcase` 查不到任何存在证据，已删除。** 手上没有 bot token / webhook，通道确定后再发。
 > - **`RWKV-Vibe/Awesome-RWKV` PR — 已提交**（仓库名已核实存在，列表是表格格式，不是 bullet list）。
+> - **`LeoLin4258/rwkvcn-docs` PR — 已提交**（rwkv.cn 官方中文文档源，「社区精选项目」页，按页面现有的 `### 项目名` + `- [名](链接)：描述` 格式）。
 > - **`BlinkDL/RWKV-LM` — 走 Discussion，暂不动。**
 > - **中文技术投稿 — 待发（用户自投）。**
 
@@ -14,7 +26,9 @@
 
 ---
 
-## 1. RWKV Official Discord — `#showcase` (English, copy-paste)
+## 1. RWKV Official Discord — 频道名待加入后确认 (English, copy-paste)
+
+> ⚠️ **频道未确认**：RWKV Discord 里查不到 `#showcase` 的存在证据。加入服务器后先确认「展示 / 社区项目清单」类频道到底叫什么（已知 id `1068563033510653992` 是个指向社区项目的频道，名字未知），再决定发哪个，别硬贴。
 
 **First message (headline + body):**
 
@@ -22,13 +36,15 @@
 RWKV-8 ("Heron" DeepEmbed) on RK3588, on the 3-core NPU: 51.8-53.7 tok/s, 376 MB RSS, 0.10 ms/token DeepEmbed lookup
 
 Hi everyone! I built a standalone C++17 + RKNPU2 inference engine for RWKV-8 ("Heron")
-on an RK3588 board (rwkv-8-pile-rc00-20250508.pth, 12L / 768d / 50K vocab), because
-llama.cpp and rknn-llm don't have RWKV-8 support yet.
+on an RK3588 board (rwkv-8-pile-rc00-20250508.pth, 12L / 768d / 50K vocab). When I started,
+neither llama.cpp nor rknn-llm had an RWKV-8 (DeepEmbed) path, so this is a from-scratch port.
 
 GitHub: https://github.com/zhaoyilun/rwkv8-rk3588-npu
 
 Highlights (real board measurements, librknnrt 2.4.1b0, NPU 1000 MHz):
-• Decode speed: 51.8-53.7 tok/s (17.2-18.4 ms/token), up from 5.71 tok/s — 9.1x speedup
+• Decode speed: 51.8-53.7 tok/s (17.2-18.4 ms/token) on three consecutive 100-token runs.
+  For reference, my own earliest working port of this same model did 5.71 tok/s — this is a
+  self-comparison of my own implementation, not a comparison against any other engine.
 • Memory: 376 MB VmRSS (123.6 MB W8A8 dense on the 3 NPU cores + 927 MB FP16 DeepEmbed mmap + 21.2 MB FP32 LoRA/state)
 • DeepEmbed lookup: 0.10 ms/token (transposed [vocab, n_layer, 768] layout, one contiguous 18 KB slice per token)
 • Numerics: 10-step prefill cosine = 1.0, 41-step cosine = 0.9999676, 32/32 exact greedy match vs the PyTorch reference
@@ -131,7 +147,7 @@ RWKV-8（"Heron"）出来后，我在一块 RK3588 开发板上从零写了一�
 3. **RK3588 NPU 的四个坑**：`rknn_matmul` 要用 `INT8×INT8→INT32` + `NATIVE` 布局；`PER_CHANNEL_SYM` 在 2.4.1b0 的 MatMul 上直接吐零，得用 `PER_LAYER_SYM` 拿 int32 在 CPU 上乘每通道 scale；单 ctx 的 `CORE_0_1_2` 会悄悄退化成单核，必须三个独立 ctx 分别绑 `CORE_0/1/2`；权重槽的 ctx 要在初始化时预绑，省掉每步 `set_io_mem`。合起来 `35.1 → 14.9 ms`。
 4. **CPU/NPU 零误差异步重叠**：把 R/K/V 拆成 `begin()`（量化+提交，立刻返回）和 `end()`（fence+反量化），中间主线程算互不依赖的 w/a/g/v_gate 四支 LoRA，藏掉约 3.9 ms。算术顺序没变，logits 与上一版逐位一致。
 
-最终：`175.19 → 17.87 ms/token`，**9.1 倍**。
+最终：同一个模型，从我们自己第一个能跑的版本 `175.19` 到最终版 `17.87 ms/token`，**9.1 倍**——这是本实现内部的自我对比，不与任何其他推理引擎横向比较。
 
 **开源与后续：** 仓库里没有放权重和 Rockchip 运行时（按许可证要求，使用者自行获取），代码 Apache-2.0。下一步想适配官方的 RWKV-8 World 权重，以及想要更多 Linux RK3588 板子（Orange Pi 5 / Rock 5B）的实测数据 —— 欢迎提 issue / PR。
 
