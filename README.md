@@ -58,11 +58,14 @@ The model is quantized for RK3588's NPU hardware:
 
 ### 1. Download Weights (Pre-packed or Export Yourself)
 
-- **Option A (Fastest): Download pre-packed `rwkv8_rk3588.r8rk` (~1.15 GB)** from [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0):
+- **Option A (Fastest): Download pre-packed `rwkv8_rk3588.r8rk` (~1.15 GB)** from [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0) or [Hugging Face (`zhaokeqi/rwkv8-rk3588-r8rk`)](https://huggingface.co/zhaokeqi/rwkv8-rk3588-r8rk):
   ```bash
   mkdir -p ~/.cache/rwkv8
-  # Download rwkv8_rk3588.r8rk and SHA256SUMS from Releases v0.1.0, then verify:
+  # Option A1: Hugging Face CLI
+  pip install huggingface_hub
+  huggingface-cli download zhaokeqi/rwkv8-rk3588-r8rk rwkv8_rk3588.r8rk SHA256SUMS --local-dir .
   sha256sum -c SHA256SUMS
+  # Option A2: GitHub Release v0.1.0 (download rwkv8_rk3588.r8rk and SHA256SUMS, then run sha256sum -c SHA256SUMS)
   # Also place 20B_tokenizer.json in ~/.cache/rwkv8/ (from BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json)
   ```
 

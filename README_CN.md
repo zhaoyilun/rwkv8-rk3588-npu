@@ -57,11 +57,14 @@
 
 ### 1. 获取模型权重（直接下载或自行导出）
 
-- **方式 A（最快）：直接下载预打包的 `rwkv8_rk3588.r8rk`（约 1.15 GB）**，见 [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0)：
+- **方式 A（最快）：直接下载预打包的 `rwkv8_rk3588.r8rk`（约 1.15 GB）**，支持 [GitHub Release `v0.1.0`](https://github.com/zhaoyilun/rwkv8-rk3588-npu/releases/tag/v0.1.0) 或 [Hugging Face (`zhaokeqi/rwkv8-rk3588-r8rk`)](https://huggingface.co/zhaokeqi/rwkv8-rk3588-r8rk)：
   ```bash
   mkdir -p ~/.cache/rwkv8
-  # 从 Releases v0.1.0 下载 rwkv8_rk3588.r8rk 与 SHA256SUMS 后校验：
+  # 方式 A1：通过 Hugging Face 下载并校验
+  pip install huggingface_hub
+  huggingface-cli download zhaokeqi/rwkv8-rk3588-r8rk rwkv8_rk3588.r8rk SHA256SUMS --local-dir .
   sha256sum -c SHA256SUMS
+  # 方式 A2：从 GitHub Release v0.1.0 下载 rwkv8_rk3588.r8rk 与 SHA256SUMS 后执行 sha256sum -c SHA256SUMS
   # 将 20B_tokenizer.json 放到 ~/.cache/rwkv8/（来自 BlinkDL/RWKV-LM RWKV-v4neo/20B_tokenizer.json）
   ```
 
